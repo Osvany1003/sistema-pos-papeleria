@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-5">
+        <div class="card shadow">
+            <div class="card-header bg-white">
+                <h4>Agregar Producto</h4>
+            </div>
+            <div class="card-body">
+                <form id="form-producto">
+                    <div class="mb-3">
+                        <label>Producto / Servicio</label>
+                        <input type="text" id="nombre" class="form-control" placeholder="Ej: Copias, Lápiz..." required autofocus>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label>Precio Unit.</label>
+                            <input type="number" id="precio" class="form-control" step="0.50" required>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label>Cantidad</label>
+                            <input type="number" id="cantidad" class="form-control" value="1" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 btn-lg">Agregar (Enter)</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-7">
+        <div class="card shadow">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h4>Ticket Actual</h4>
+                <h3 class="text-success fw-bold" id="total-display">$0.00</h3>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-striped mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Cant</th>
+                            <th>Producto</th>
+                            <th>Precio</th>
+                            <th>Total</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-productos">
+                        </tbody>
+                </table>
+            </div>
+            <div class="card-footer bg-white">
+                <button onclick="cobrar()" class="btn btn-success w-100 btn-lg">COBRAR VENTA</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let carrito = [];
+
+    document.getElementById('form-producto').addEventListener('submit', function(e) {
+        e.preventDefault();
+        agregarProducto();
+    });
+
+    function agregarProducto() {
+        const nombre = document.getElementById('nombre').value;
+        const precio = parseFloat(document.getElementById('precio').value);
+        const cantidad = parseFloat(document.getElementById('cantidad').value);
+
+        const subtotal = precio * cantidad;
+
+        // Agregar al carrito en memoria
+        carrito.push({ nombre, precio, cantidad, subtotal });
+
+        actualizarTabla();
+
+        // Limpiar formulario y enfocar
+        document.getElementById('nombre').value = '';
+        document.getElementById('cantidad').value = '1';
+        document.getElementById('nombre').focus();
+    }
+
+    function actualizarTabla() {
+        const tbody = document.getElementById('tabla-productos');
+        tbody.innerHTML = '';
+        let granTotal = 0;
+
+        carrito.forEach((item, index) => {
+            granTotal += item.subtotal;
+            tbody.innerHTML += `
+                <tr>
+                    <td>${item.cantidad}</td>
+                    <td>${item.nombre}</td>
+                    <td>$${item.precio}</td>
+                    <td>$${item.subtotal}</td>
+                    <td><button class="btn btn-sm btn-danger" onclick="eliminar(${index})">X</button></td>
+                </tr>
+            `;
+        });
+
+        document.getElementById('total-display').innerText = '$' + granTotal.toFixed(2);
+    }
+
+    function eliminar(index) {
+        carrito.splice(index, 1);
+        actualizarTabla();
+    }
+
+    function cobrar() {
+        if (carrito.length === 0) return alert("El carrito está vacío");
+
+        const total = carrito.reduce((sum, item) => sum + item.subtotal, 0);
+
+        fetch('/api/guardar_venta', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items: carrito, total: total })
+        })
+        .then(response => response.json())
+        .then(data => {
+            alert('¡Venta guardada con éxito! ID: ' + data.id);
+            carrito = [];
+            actualizarTabla();
+        })
+        .catch(error => alert('Error al guardar'));
+    }
+</script>
+{% endblock %}
